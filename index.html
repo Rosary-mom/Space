@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projekt Chimera: Das Goldene Zeitalter - Brettspiel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+            font-family: 'Roboto Mono', monospace;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            color: #ee6e6e;
+            min-height: 100vh;
+        }
+        
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 2px;
+            background: rgba(0, 20, 40, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #ee6e6e;
+            backdrop-filter: blur(10px);
+        }
+        
+        .board-cell {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            font-size: 12px;
+            text-align: center;
+        }
+        
+        .board-cell:hover {
+            background: rgba(238, 110, 110, 0.3);
+            transform: scale(1.05);
+        }
+        
+        .board-cell.resource {
+            background: rgba(0, 150, 100, 0.3);
+        }
+        
+        .board-cell.colony {
+            background: rgba(100, 100, 200, 0.3);
+        }
+        
+        .board-cell.hazard {
+            background: rgba(200, 50, 50, 0.3);
+        }
+        
+        .player-piece {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 3px solid;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+        
+        .player-1 { background: #ff6b6b; border-color: #ff5252; }
+        .player-2 { background: #4ecdc4; border-color: #26a69a; }
+        .player-3 { background: #45b7d1; border-color: #2196f3; }
+        .player-4 { background: #96ceb4; border-color: #4caf50; }
+        
+        .player-panel {
+            background: rgba(0, 20, 40, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            backdrop-filter: blur(5px);
+            margin-bottom: 15px;
+        }
+        
+        .current-player {
+            border-color: #ee6e6e;
+            box-shadow: 0 0 20px rgba(238, 110, 110, 0.5);
+        }
+        
+        .action-button {
+            background: rgba(0, 100, 100, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+        
+        .action-button:hover {
+            background: rgba(0, 150, 150, 0.8);
+            transform: scale(1.05);
+        }
+        
+        .action-button:disabled {
+            background: rgba(100, 100, 100, 0.3);
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .resource-display {
+            display: flex;
+            gap: 15px;
+            margin: 10px 0;
+        }
+        
+        .resource-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .dice {
+            width: 50px;
+            height: 50px;
+            background: white;
+            color: black;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 10px auto;
+            border: 2px solid #ee6e6e;
+        }
+        
+        .game-log {
+            background: rgba(0, 20, 40, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            height: 200px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 5px;
+            border-left: 3px solid #ee6e6e;
+            padding-left: 10px;
+        }
+        
+        #population-pyramid { width: 100%; height: 300px; }
+    </style>
+</head>
+<body class="p-4">
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-4xl font-orbitron mb-6 text-center text-yellow-400">
+            🚀 PROJEKT CHIMERA: Das Goldene Zeitalter 🚀
+        </h1>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Spielbrett -->
+            <div class="lg:col-span-2">
+                <div class="text-center mb-4">
+                    <h2 class="text-2xl font-orbitron mb-2">Galaktisches Spielbrett</h2>
+                    <p class="text-lg">Runde: <span id="round-counter" class="text-yellow-400">1</span> | 
+                    Aktueller Spieler: <span id="current-player-name" class="text-yellow-400">Spieler 1</span></p>
+                </div>
+                
+                <div id="game-board" class="game-board mx-auto">
+                    <!-- Spielfelder werden dynamisch generiert -->
+                </div>
+                
+                <div class="text-center mt-4">
+                    <div id="dice-result" class="dice hidden">6</div>
+                    <button id="roll-dice" class="action-button">🎲 Würfeln</button>
+                    <button id="end-turn" class="action-button" disabled>Zug beenden</button>
+                </div>
+            </div>
+            
+            <!-- Spieler-Panels -->
+            <div>
+                <h2 class="text-2xl font-orbitron mb-4">Spieler Status</h2>
+                
+                <div id="players-container">
+                    <!-- Spieler-Panels werden dynamisch generiert -->
+                </div>
+                
+                <div class="game-log mt-6">
+                    <h3 class="text-lg font-orbitron mb-2">Spielverlauf</h3>
+                    <div id="game-log-content">
+                        <div class="log-entry">Spiel gestartet! Spieler 1 ist am Zug.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Spiel Setup -->
+        <div id="game-setup" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">
+            <div class="bg-gray-900 p-8 rounded-lg border-2 border-yellow-400 max-w-md w-full mx-4">
+                <h2 class="text-2xl font-orbitron mb-4 text-center text-yellow-400">Spiel Setup</h2>
+                <div class="mb-4">
+                    <label class="block mb-2">Anzahl Spieler:</label>
+                    <select id="player-count" class="w-full p-2 bg-gray-800 border border-gray-600 rounded text-white">
+                        <option value="2">2 Spieler</option>
+                        <option value="3">3 Spieler</option>
+                        <option value="4">4 Spieler</option>
+                    </select>
+                </div>
+                <div id="player-names">
+                    <!-- Spielernamen-Eingaben werden dynamisch generiert -->
+                </div>
+                <button id="start-game" class="action-button w-full mt-4">🚀 Spiel starten</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="population-pyramid-container" class="mb-8">
+        <h2 class="text-2xl font-orbitron mb-4 text-center">3D Bevölkerungspyramide 👥</h2>
+        <div id="population-pyramid" style="width: 100%; height: 400px;"></div>
+    </div>
+
+    <iframe width="100%" height="520" scrolling="no" frameborder="no" src="https://www.reverbnation.com/widget_code/html_widget/artist_41970?widget_id=55&pwc[included_songs]=1&context_type=page_object&pwc[branded]=1" style="width:0px;min-width:100%;max-width:100%;"></iframe>
+
+    <script>
+        class ChimeraGame {
+            constructor() {
+                this.players = [];
+                this.currentPlayerIndex = 0;
+                this.round = 1;
+                this.gameBoard = [];
+                this.diceValue = 0;
+                this.hasRolled = false;
+                this.hasMoved = false;
+                
+                this.initializeBoard();
+                this.setupEventListeners();
+            }
+            
+            initializeBoard() {
+                const boardTypes = [
+                    { type: 'start', symbol: '🏠', name: 'Start' },
+                    { type: 'resource', symbol: '⛏️', name: 'Bergbau' },
+                    { type: 'colony', symbol: '🏙️', name: 'Kolonie' },
+                    { type: 'hazard', symbol: '☄️', name: 'Gefahr' },
+                    { type: 'resource', symbol: '🔬', name: 'Forschung' },
+                    { type: 'colony', symbol: '🛰️', name: 'Station' },
+                    { type: 'resource', symbol: '⚡', name: 'Energie' },
+                    { type: 'hazard', symbol: '🌪️', name: 'Sturm' },
+                    { type: 'colony', symbol: '🏭', name: 'Fabrik' },
+                    { type: 'resource', symbol: '💎', name: 'Kristalle' },
+                    { type: 'hazard', symbol: '🔥', name: 'Solar' },
+                    { type: 'colony', symbol: '🚀', name: 'Raumhafen' },
+                    { type: 'resource', symbol: '🧬', name: 'Bio-Lab' },
+                    { type: 'colony', symbol: '🏰', name: 'Festung' },
+                    { type: 'resource', symbol: '🌟', name: 'Nexus' },
+                    { type: 'goal', symbol: '👑', name: 'Ziel' }
+                ];
+                
+                // Erweitere auf 64 Felder (8x8)
+                for (let i = 0; i < 64; i++) {
+                    const boardType = boardTypes[i % boardTypes.length];
+                    this.gameBoard.push({
+                        id: i,
+                        ...boardType,
+                        players: []
+                    });
+                }
+            }
+            
+            setupEventListeners() {
+                document.getElementById('player-count').addEventListener('change', () => {
+                    this.generatePlayerNameInputs();
+                });
+                
+                document.getElementById('start-game').addEventListener('click', () => {
+                    this.startGame();
+                });
+                
+                document.getElementById('roll-dice').addEventListener('click', () => {
+                    this.rollDice();
+                });
+                
+                document.getElementById('end-turn').addEventListener('click', () => {
+                    this.endTurn();
+                });
+                
+                this.generatePlayerNameInputs();
+            }
+            
+            generatePlayerNameInputs() {
+                const playerCount = parseInt(document.getElementById('player-count').value);
+                const container = document.getElementById('player-names');
+                container.innerHTML = '';
+                
+                for (let i = 1; i <= playerCount; i++) {
+                    const div = document.createElement('div');
+                    div.className = 'mb-3';
+                    div.innerHTML = `
+                        <label class="block mb-1">Spieler ${i} Name:</label>
+                        <input type="text" id="player-${i}-name" class="w-full p-2 bg-gray-800 border border-gray-600 rounded text-white" 
+                               value="Spieler ${i}" placeholder="Name eingeben">
+                    `;
+                    container.appendChild(div);
+                }
+            }
+            
+            startGame() {
+                const playerCount = parseInt(document.getElementById('player-count').value);
+                this.players = [];
+                
+                for (let i = 1; i <= playerCount; i++) {
+                    const name = document.getElementById(`player-${i}-name`).value || `Spieler ${i}`;
+                    this.players.push({
+                        id: i,
+                        name: name,
+                        position: 0,
+                        resources: { energie: 10, kristalle: 5, forschung: 3 },
+                        colonies: 0,
+                        score: 0
+                    });
+                }
+                
+                document.getElementById('game-setup').classList.add('hidden');
+                this.renderBoard();
+                this.renderPlayers();
+                this.updateGameStatus();
+                this.addLogEntry(`Spiel gestartet mit ${playerCount} Spielern!`);
+            }
+            
+            renderBoard() {
+                const boardElement = document.getElementById('game-board');
+                boardElement.innerHTML = '';
+                
+                this.gameBoard.forEach((cell, index) => {
+                    const cellElement = document.createElement('div');
+                    cellElement.className = `board-cell ${cell.type}`;
+                    cellElement.innerHTML = `
+                        <div class="text-center">
+                            <div class="text-2xl">${cell.symbol}</div>
+                            <div class="text-xs mt-1">${cell.name}</div>
+                        </div>
+                    `;
+                    cellElement.addEventListener('click', () => this.moveToCell(index));
+                    boardElement.appendChild(cellElement);
+                });
+                
+                this.updatePlayerPositions();
+            }
+            
+            renderPlayers() {
+                const container = document.getElementById('players-container');
+                container.innerHTML = '';
+                
+                this.players.forEach((player, index) => {
+                    const panel = document.createElement('div');
+                    panel.className = `player-panel ${index === this.currentPlayerIndex ? 'current-player' : ''}`;
+                    panel.innerHTML = `
+                        <h3 class="text-lg font-orbitron mb-2 player-${player.id}">${player.name}</h3>
+                        <div class="resource-display">
+                            <div class="resource-item">⚡ ${player.resources.energie}</div>
+                            <div class="resource-item">💎 ${player.resources.kristalle}</div>
+                            <div class="resource-item">🔬 ${player.resources.forschung}</div>
+                        </div>
+                        <div class="text-sm">
+                            <div>Kolonien: ${player.colonies}</div>
+                            <div>Punkte: ${player.score}</div>
+                            <div>Position: Feld ${player.position + 1}</div>
+                        </div>
+                    `;
+                    container.appendChild(panel);
+                });
+            }
+            
+            updatePlayerPositions() {
+                // Entferne alle Spielfiguren
+                document.querySelectorAll('.player-piece').forEach(piece => piece.remove());
+                
+                // Platziere Spielfiguren auf dem Brett
+                this.players.forEach(player => {
+                    const cell = document.querySelectorAll('.board-cell')[player.position];
+                    const piece = document.createElement('div');
+                    piece.className = `player-piece player-${player.id}`;
+                    piece.textContent = player.id;
+                    cell.appendChild(piece);
+                });
+            }
+            
+            rollDice() {
+                this.diceValue = Math.floor(Math.random() * 6) + 1;
+                document.getElementById('dice-result').textContent = this.diceValue;
+                document.getElementById('dice-result').classList.remove('hidden');
+                document.getElementById('roll-dice').disabled = true;
+                this.hasRolled = true;
+                
+                this.addLogEntry(`${this.getCurrentPlayer().name} würfelt eine ${this.diceValue}!`);
+                
+                // Automatisch bewegen
+                setTimeout(() => {
+                    this.movePlayer(this.diceValue);
+                }, 1000);
+            }
+            
+            movePlayer(steps) {
+                const player = this.getCurrentPlayer();
+                const oldPosition = player.position;
+                player.position = (player.position + steps) % this.gameBoard.length;
+                
+                this.updatePlayerPositions();
+                this.processCell(player);
+                this.hasMoved = true;
+                
+                document.getElementById('end-turn').disabled = false;
+                this.addLogEntry(`${player.name} bewegt sich von Feld ${oldPosition + 1} zu Feld ${player.position + 1}`);
+            }
+            
+            moveToCell(cellIndex) {
+                if (!this.hasRolled || this.hasMoved) return;
+                
+                const player = this.getCurrentPlayer();
+                const distance = Math.abs(cellIndex - player.position);
+                
+                if (distance <= this.diceValue) {
+                    player.position = cellIndex;
+                    this.updatePlayerPositions();
+                    this.processCell(player);
+                    this.hasMoved = true;
+                    document.getElementById('end-turn').disabled = false;
+                }
+            }
+            
+            processCell(player) {
+                const cell = this.gameBoard[player.position];
+                
+                switch (cell.type) {
+                    case 'resource':
+                        if (cell.symbol === '⛏️') {
+                            player.resources.kristalle += 2;
+                            this.addLogEntry(`${player.name} sammelt 2 Kristalle!`);
+                        } else if (cell.symbol === '🔬') {
+                            player.resources.forschung += 1;
+                            this.addLogEntry(`${player.name} erhält 1 Forschungspunkt!`);
+                        } else if (cell.symbol === '⚡') {
+                            player.resources.energie += 3;
+                            this.addLogEntry(`${player.name} erhält 3 Energie!`);
+                        }
+                        break;
+                        
+                    case 'colony':
+                        if (player.resources.kristalle >= 3 && player.resources.energie >= 2) {
+                            player.resources.kristalle -= 3;
+                            player.resources.energie -= 2;
+                            player.colonies += 1;
+                            player.score += 5;
+                            this.addLogEntry(`${player.name} gründet eine Kolonie! (+5 Punkte)`);
+                        } else {
+                            this.addLogEntry(`${player.name} hat nicht genug Ressourcen für eine Kolonie.`);
+                        }
+                        break;
+                        
+                    case 'hazard':
+                        const loss = Math.floor(Math.random() * 3) + 1;
+                        player.resources.energie = Math.max(0, player.resources.energie - loss);
+                        this.addLogEntry(`${player.name} verliert ${loss} Energie durch Gefahr!`);
+                        break;
+                        
+                    case 'goal':
+                        player.score += 10;
+                        this.addLogEntry(`${player.name} erreicht das Ziel! (+10 Punkte)`);
+                        this.checkWinCondition();
+                        break;
+                }
+                
+                this.renderPlayers();
+            }
+            
+            endTurn() {
+                this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.players.length;
+                
+                if (this.currentPlayerIndex === 0) {
+                    this.round++;
+                }
+                
+                this.hasRolled = false;
+                this.hasMoved = false;
+                document.getElementById('roll-dice').disabled = false;
+                document.getElementById('end-turn').disabled = true;
+                document.getElementById('dice-result').classList.add('hidden');
+                
+                this.updateGameStatus();
+                this.renderPlayers();
+                this.addLogEntry(`${this.getCurrentPlayer().name} ist am Zug.`);
+            }
+            
+            getCurrentPlayer() {
+                return this.players[this.currentPlayerIndex];
+            }
+            
+            updateGameStatus() {
+                document.getElementById('round-counter').textContent = this.round;
+                document.getElementById('current-player-name').textContent = this.getCurrentPlayer().name;
+            }
+            
+            addLogEntry(message) {
+                const logContent = document.getElementById('game-log-content');
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.textContent = `Runde ${this.round}: ${message}`;
+                logContent.appendChild(entry);
+                logContent.scrollTop = logContent.scrollHeight;
+            }
+            
+            checkWinCondition() {
+                const winner = this.players.find(player => player.score >= 50 || player.colonies >= 5);
+                if (winner) {
+                    this.addLogEntry(`🎉 ${winner.name} gewinnt das Spiel! 🎉`);
+                    alert(`Herzlichen Glückwunsch! ${winner.name} hat gewonnen!`);
+                }
+            }
+        }
+        
+        // Spiel initialisieren
+        const game = new ChimeraGame();
+    </script>
+</body>
+</html>
