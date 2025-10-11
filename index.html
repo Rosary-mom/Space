@@ -770,7 +770,9 @@
             { capital: 18, data: 5, legitimacy: 75, personnel: 100, settlementProgress: 20, name: 'Spieler 4' }
         ];
         let round = 1;
-        const apiKey = 'xai-fehK0vvIlsNogXM8rrBsx6djVRgY4c1gL4R2WcNTCyRixzK6PBmvq0lsvepfYT7x7DMnEkBRIzgw5nC9'; // API Security Key
+        const apiKey = 'process.env.XAI_API_KEY
+
+'; // API Security Key
         const nasaKey = 'KCD8VILzUZP6KJEyKcK1noU2OYX9WtaqJGhHHxTa'; // NASA API Key
 
         const rankingBody = document.getElementById('ranking-table').querySelector('tbody');
